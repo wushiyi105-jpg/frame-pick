@@ -1,0 +1,5 @@
+shot,count,best,rating,selection
+S1,3,IMG_01.jpg,5,IMG_01.jpg:keep；IMG_02.jpg:pick；IMG_03.jpg:未定
+S2,3,IMG_05.jpg,5,IMG_04.jpg:未定；IMG_05.jpg:keep；IMG_06.jpg:未定
+S3,3,IMG_07.jpg,4,IMG_07.jpg:未定；IMG_08.jpg:未定；IMG_09.jpg:未定
+S4,3,IMG_11.jpg,5,IMG_10.jpg:未定；IMG_11.jpg:未定；IMG_12.jpg:未定

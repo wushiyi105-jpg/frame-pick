@@ -2,6 +2,7 @@
 
 PRODUCT = {
   "name": "Frame Pick",
+  "scope": "local",
   "slug": "frame-pick",
   "pkg": "frame_pick",
   "cn": "照片选片",
