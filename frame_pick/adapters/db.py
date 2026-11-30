@@ -1,6 +1,7 @@
 """SQLite 适配器。业务层不导入这里。"""
 from __future__ import annotations
 
+import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,11 +38,38 @@ def init_db() -> None:
     Base.metadata.create_all(engine)
 
 
+class RevisionConflict(ValueError):
+    """页面修订号已过期。"""
+
+
 class SqlStore:
     def save(self, kind: str, status: str, fields: dict[str, Any], result: dict[str, Any], record_id: str) -> str:
         with SessionLocal.begin() as db:
             db.add(Record(id=record_id, kind=kind, status=status, fields=fields, result=result))
         return record_id
+
+    def update(self, record_id: str, kind: str, status: str, result: dict[str, Any],
+               expected_revision: int | None) -> dict[str, Any]:
+        """用 SQLite 写锁串行化选片更新，并校验页面修订号。"""
+        with engine.raw_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("BEGIN IMMEDIATE")
+            row = cur.execute(
+                "SELECT status, result FROM records WHERE id=? AND kind=?", (record_id, kind)
+            ).fetchone()
+            if row is None:
+                conn.rollback()
+                raise KeyError(record_id)
+            current = json.loads(row[1]) if isinstance(row[1], str) else row[1]
+            if expected_revision is not None and int(current.get("revision", 0)) != expected_revision:
+                conn.rollback()
+                raise RevisionConflict("页面已更新，请刷新后再提交")
+            cur.execute(
+                "UPDATE records SET status=?, result=?, updated_at=? WHERE id=? AND kind=?",
+                (status, json.dumps(result, ensure_ascii=False), datetime.now(timezone.utc).isoformat(), record_id, kind),
+            )
+            conn.commit()
+        return result
 
     def get(self, record_id: str) -> dict[str, Any] | None:
         with SessionLocal() as db:

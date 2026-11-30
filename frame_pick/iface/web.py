@@ -3,20 +3,24 @@ from __future__ import annotations
 
 import csv
 import io
+import mimetypes
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 from uuid import uuid4
 
-from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from frame_pick.adapters.db import init_db, store
+from frame_pick.adapters import media
+from frame_pick.adapters.db import RevisionConflict, init_db, store
 from frame_pick.adapters.model_api import OpenAICompatibleClient
 from frame_pick.app.assistant import generate_draft
 from frame_pick.app.service import execute
 from frame_pick.domain.reconcile import DomainError
+from frame_pick.domain.selection import apply_decision, build_result, finalize
 from frame_pick.iface.config import PRODUCT
 from frame_pick.iface.settings_store import SettingsError, SettingsStore
 from frame_pick.ports.model_client import ModelClient, ModelError
@@ -31,6 +35,7 @@ TEMPLATES.env.globals["p"] = PRODUCT
 
 app = FastAPI(title=PRODUCT["name"])
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
+app.mount("/sample-media", StaticFiles(directory=str(media.SAMPLE_DIR)), name="sample-media")
 init_db()
 
 
@@ -62,58 +67,90 @@ def _save_draft(text: str) -> dict[str, Any]:
     return draft
 
 
-def values(request: Request) -> dict[str, str]:
-    return {name: request.query_params.get(name, "") for name in request.query_params}
+def _new_photo_record(photos: list[dict[str, Any]], source: str, archive_name: str,
+                      record_id: str | None = None) -> dict[str, Any]:
+    record_id = record_id or uuid4().hex[:12]
+    result = build_result(photos, source=source, archive_name=archive_name, revision=1)
+    fields = {
+        "source": source,
+        "archive_name": archive_name,
+        "photo_count": len(photos),
+        "paths": "\n".join(p["path"] for p in photos),
+    }
+    store.save(KIND, result["status"], fields, result, record_id)
+    return {"id": record_id, "result": result}
+
+
+def _workbench_context(request: Request, error: str = "", draft: dict[str, Any] | None = None) -> dict[str, Any]:
+    return {
+        "values": draft["fields"] if draft else {},
+        "records": store.list(KIND, 8),
+        "draft": draft,
+        "error": error,
+    }
 
 
 @app.get("/", response_class=HTMLResponse)
 def landing(request: Request):
-    sample = execute(PRODUCT["sample"])["result"]
-    return TEMPLATES.TemplateResponse(request, "landing.html", {"sample": sample})
+    photos = media.sample_photos()
+    sample = build_result(photos, source="内置样例", archive_name="frame-pick-v0.1.3-sample.zip")
+    sample_photos = [group["photos"][0] for group in sample["groups"]]
+    return TEMPLATES.TemplateResponse(request, "landing.html", {"sample": sample, "sample_photos": sample_photos})
 
 
 @app.get("/app", response_class=HTMLResponse)
 def workbench(request: Request):
     draft = None
-    vals = {}
     draft_id = request.query_params.get("draft")
     if draft_id:
         rec = store.get(draft_id)
         if rec and rec["kind"] == "assistant-draft":
             draft = rec
-            vals = rec["fields"]
-    return TEMPLATES.TemplateResponse(request, "index.html", {
-        "values": vals, "records": store.list("frame-pick", 6), "draft": draft, "error": None,
-    })
+    return TEMPLATES.TemplateResponse(request, "index.html", _workbench_context(request, draft=draft))
 
 
-@app.post("/app/run")
-async def run_product(request: Request):
-    form = await request.form()
-    fields = {}
-    for item in PRODUCT["fields"]:
-        name = item["name"]
-        if item.get("type") == "file":
-            upload = form.get(name)
-            if upload and getattr(upload, "filename", ""):
-                fields[name] = {"filename": upload.filename, "size": 0}
-            else:
-                fields[name] = ""
-        else:
-            fields[name] = str(form.get(name, ""))
+@app.post("/app/import")
+async def import_photos(request: Request, archive: UploadFile = File(...)):
+    filename = archive.filename or "photos.zip"
+    if not filename.lower().endswith(".zip"):
+        return TEMPLATES.TemplateResponse(request, "index.html",
+                                         _workbench_context(request, "只支持 ZIP；请把照片按目录打包后上传。"),
+                                         status_code=400)
+    record_id = uuid4().hex[:12]
+    tmp = ROOT / "data" / "tmp" / f"{record_id}.zip"
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    total = 0
     try:
-        data = execute(fields)
-        store.save("frame-pick", data["status"], data["fields"], data["result"], data["id"])
-    except DomainError as exc:
-        return TEMPLATES.TemplateResponse(request, "index.html", {
-            "values": fields, "records": store.list("frame-pick", 6), "draft": None, "error": str(exc),
-        }, status_code=400)
-    return RedirectResponse(f"/app/records/{data['id']}", status_code=303)
+        with tmp.open("wb") as out:
+            while chunk := await archive.read(1024 * 1024):
+                total += len(chunk)
+                if total > media.MAX_ARCHIVE_BYTES:
+                    raise media.MediaError("ZIP 超过 80 MB")
+                out.write(chunk)
+        photos = media.import_archive(tmp, record_id)
+        rec = _new_photo_record(photos, "上传 ZIP", filename, record_id)
+    except (media.MediaError, OSError) as exc:
+        return TEMPLATES.TemplateResponse(request, "index.html", _workbench_context(request, str(exc)),
+                                         status_code=400)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return RedirectResponse(f"/app/records/{rec['id']}", status_code=303)
+
+
+@app.post("/app/sample")
+def import_sample(request: Request):
+    record_id = uuid4().hex[:12]
+    try:
+        photos = media.import_sample(record_id)
+    except media.MediaError as exc:
+        return TEMPLATES.TemplateResponse(request, "index.html", _workbench_context(request, str(exc)), status_code=400)
+    rec = _new_photo_record(photos, "内置样例", "frame-pick-v0.1.3-sample.zip", record_id)
+    return RedirectResponse(f"/app/records/{rec['id']}", status_code=303)
 
 
 @app.get("/app/records", response_class=HTMLResponse)
 def record_list(request: Request):
-    return TEMPLATES.TemplateResponse(request, "list.html", {"records": store.list("frame-pick", 40)})
+    return TEMPLATES.TemplateResponse(request, "list.html", {"records": store.list(KIND, 40)})
 
 
 @app.get("/app/records/{record_id}.md", response_class=PlainTextResponse)
@@ -143,11 +180,112 @@ def export_csv(record_id: str):
 
 
 @app.get("/app/records/{record_id}", response_class=HTMLResponse)
-def record_detail(request: Request, record_id: str):
+def record_detail(request: Request, record_id: str, notice: str = "", error: str = ""):
     rec = store.get(record_id)
     if rec is None:
         return PlainTextResponse("记录不存在", status_code=404)
-    return TEMPLATES.TemplateResponse(request, "record.html", {"rec": rec})
+    return TEMPLATES.TemplateResponse(request, "record.html", {"rec": rec, "notice": notice, "error": error})
+
+
+def _record_or_none(record_id: str) -> dict[str, Any] | None:
+    rec = store.get(record_id)
+    if rec is None or rec["kind"] != KIND:
+        return None
+    return rec
+
+
+@app.post("/app/records/{record_id}/decide")
+def decide(request: Request, record_id: str, photo_id: str = Form(...), action: str = Form(...),
+           rating: int = Form(0), expected_revision: int = Form(0)):
+    rec = _record_or_none(record_id)
+    if rec is None:
+        return PlainTextResponse("记录不存在", status_code=404)
+    try:
+        result = apply_decision(rec["result"], photo_id, action, rating)
+    except DomainError as exc:
+        return TEMPLATES.TemplateResponse(request, "record.html",
+                                         {"rec": rec, "notice": "", "error": str(exc)}, status_code=400)
+    try:
+        store.update(record_id, KIND, result["status"], result, expected_revision if expected_revision else None)
+    except RevisionConflict:
+        return TEMPLATES.TemplateResponse(request, "record.html",
+                                         {"rec": rec, "notice": "",
+                                          "error": "页面已更新，请刷新后再提交"}, status_code=409)
+    notice = "已选出交付张" if action == "select" else ("已取消选择" if action == "unselect" else f"评分 {rating} 已保存")
+    return RedirectResponse(f"/app/records/{record_id}?notice={quote(notice)}#p-{photo_id}", status_code=303)
+
+
+@app.post("/app/records/{record_id}/finalize")
+def confirm_delivery(request: Request, record_id: str, expected_revision: int = Form(0)):
+    rec = _record_or_none(record_id)
+    if rec is None:
+        return PlainTextResponse("记录不存在", status_code=404)
+    try:
+        result = finalize(rec["result"])
+    except DomainError as exc:
+        return TEMPLATES.TemplateResponse(request, "record.html",
+                                         {"rec": rec, "notice": "", "error": str(exc)}, status_code=400)
+    try:
+        store.update(record_id, KIND, result["status"], result, expected_revision if expected_revision else None)
+    except RevisionConflict:
+        return TEMPLATES.TemplateResponse(request, "record.html",
+                                         {"rec": rec, "notice": "",
+                                          "error": "页面已更新，请刷新后再提交"}, status_code=409)
+    return RedirectResponse(f"/app/records/{record_id}?notice={quote('已确认交付，名单已锁定')}", status_code=303)
+
+
+@app.get("/media/{record_id}/{photo_id}.jpg")
+def photo_thumb(record_id: str, photo_id: str):
+    rec = _record_or_none(record_id)
+    if rec is None or not any(p["id"] == photo_id for p in rec["result"].get("photos", [])):
+        return PlainTextResponse("照片不存在", status_code=404)
+    try:
+        path = media.thumbnail_path(record_id, photo_id)
+    except media.MediaError:
+        return PlainTextResponse("照片地址无效", status_code=404)
+    if not path.is_file():
+        return PlainTextResponse("缩略图不存在", status_code=404)
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.get("/photo/{record_id}/{photo_id}")
+def photo_original(record_id: str, photo_id: str):
+    rec = _record_or_none(record_id)
+    if rec is None:
+        return PlainTextResponse("记录不存在", status_code=404)
+    photo = next((p for p in rec["result"].get("photos", []) if p["id"] == photo_id), None)
+    if photo is None:
+        return PlainTextResponse("照片不存在", status_code=404)
+    try:
+        path = media.original_path(record_id, photo["path"])
+    except media.MediaError:
+        return PlainTextResponse("照片地址无效", status_code=404)
+    if not path.is_file():
+        return PlainTextResponse("原图不存在", status_code=404)
+    media_type = mimetypes.guess_type(photo["path"])[0] or "application/octet-stream"
+    return FileResponse(path, media_type=media_type)
+
+
+@app.post("/app/run")
+async def run_product(request: Request):
+    form = await request.form()
+    fields = {}
+    for item in PRODUCT["fields"]:
+        name = item["name"]
+        if item.get("type") == "file":
+            upload = form.get(name)
+            if upload and getattr(upload, "filename", ""):
+                fields[name] = {"filename": upload.filename, "size": 0}
+            else:
+                fields[name] = ""
+        else:
+            fields[name] = str(form.get(name, ""))
+    try:
+        data = execute(fields)
+        store.save(KIND, data["status"], data["fields"], data["result"], data["id"])
+    except DomainError as exc:
+        return TEMPLATES.TemplateResponse(request, "index.html", _workbench_context(request, str(exc)), status_code=400)
+    return RedirectResponse(f"/app/records/{data['id']}", status_code=303)
 
 
 def _markdown(rec: dict[str, Any]) -> str:

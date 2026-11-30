@@ -2,12 +2,15 @@
 {% block title %}帮助 · {{ p.name }}{% endblock %}
 {% block body %}
 <main class="shell narrow">
-  <section class="hero small"><span class="rule">帮助</span><h1>怎么开始，失败了怎么找回</h1></section>
+  <section class="hero small"><span class="rule">帮助</span><h1>照片怎么进来，选完怎么带走</h1></section>
   <section class="pad prose">
-    <h3>三步</h3><ol><li>在工作台点「填入样例」，先看一遍结果。</li><li>换成自己的真实单据；错误会指出哪一列、哪一行。</li><li>打开记录页导出 CSV 或 Markdown，带走差异单。</li></ol>
-    <h3>数据在哪</h3><p>默认在 <code>data/{{ p.repo }}.db</code>；可用环境变量改路径。导出的文件由记录页生成，不额外复制隐私字段。</p>
-    <h3>模型没接入</h3><p>AI 助手会退回本地规则建议；所有结果都能在手工表单里改完再保存。模型 Key 由使用者自己配置。</p>
+    <h3>三步</h3><ol><li>把照片按连拍组放进 ZIP，点「导入并开始选片」；也可以先用内置样例。</li><li>同组缩略图并排看，点星评分，再点「选这张」。同名文件按路径区分，不合并。</li><li>每组至少选一张后「确认交付名单」，再导出 CSV 或 Markdown。</li></ol>
+    <h3>数据在哪</h3><p>数据库默认 <code>data/{{ p.repo }}.db</code>，原图和缩略图在 <code>data/uploads/</code>、<code>data/thumbs/</code>。导出只引用路径，不复制原图，也不覆盖源文件。</p>
+    <h3>为什么上传失败</h3><p>只接受 ZIP 内的 JPG/PNG/WebP；单张 30 MB、ZIP 80 MB、最多 200 张。坏图片、路径穿越或重复路径会被拒绝，并清理本次临时目录。</p>
+    <h3>模型没接入</h3><p>照片工作台不依赖模型；AI 助手只在旧版文本表单里使用，未配置会明确提示，不会假装成功。模型 Key 由使用者自己配置。</p>
     <h3>支持</h3><p>在 GitHub 仓开 Issue，附上记录 ID 和复现输入；不要贴 Key 或隐私原文。</p>
+    <h3 id="project-author">作者与联系</h3>
+    <p>小米 · GitHub <a href="https://github.com/wushiyi105-jpg">@wushiyi105-jpg</a> · <a href="tel:+8617612850106">17612850106</a></p>
   </section>
 </main>
 {% endblock %}

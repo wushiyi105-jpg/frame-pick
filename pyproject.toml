@@ -1,11 +1,11 @@
 [project]
 name = "frame-pick"
-version = "0.1.1"
-description = "采购照片选片：对齐采购单与送货单，按箱规换算并导出差异。"
+version = "0.1.3"
+description = "照片选片：按连拍组导入本地 JPG/ZIP、生成缩略图、比较评分并导出交付清单。"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
-authors = [{name = "shiyi"}]
+authors = [{name = "小米"}]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",
@@ -17,10 +17,16 @@ dependencies = [
   "typer>=0.12,<1",
   "cryptography>=42,<47",
   "httpx>=0.27,<1",
+  "pillow>=10,<12",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<9", "httpx>=0.27,<1", "ruff>=0.6,<1"]
+dev = [
+    "pytest>=8,<9",
+    "httpx>=0.27,<1",
+    "ruff>=0.6,<1",
+    "pytest-cov>=5,<7",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -28,6 +34,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["frame_pick"]
+
+[[tool.uv.index]]
+url = "https://mirrors.aliyun.com/pypi/simple/"
+default = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

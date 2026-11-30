@@ -4,14 +4,15 @@ PRODUCT = {
   "name": "Frame Pick",
   "scope": "local",
   "slug": "frame-pick",
+  "repo": "frame-pick",
   "pkg": "frame_pick",
   "cn": "照片选片",
   "kicker": "连拍比较与交付名单",
   "headline": "十二张连拍，只留能交付的那几张。",
-  "deck": "同组照片放一起加星；文件名相同的不同原图按路径区分，已选文件只记录不覆盖。",
+  "deck": "把同组照片放进一个 ZIP：服务端生成缩略图，同名文件按路径区分，点星比较后每组选交付张；原图只读，导出保留路径和 SHA-256。",
   "action": "生成选片清单",
   "steps": [
-    "导入照片清单",
+    "导入照片 ZIP",
     "按组比较",
     "确认交付名单"
   ],

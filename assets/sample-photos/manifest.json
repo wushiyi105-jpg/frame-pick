@@ -1,0 +1,118 @@
+{
+  "generated": "2026-11-30",
+  "note": "同一张生成图的三种裁切模拟连拍；batch-b/S1_01.jpg 与 batch-a/S1_01.jpg 同名不同路径、不同内容",
+  "photos": 13,
+  "groups": {
+    "S1": 4,
+    "S2": 3,
+    "S3": 3,
+    "S4": 3
+  },
+  "same_name": 2,
+  "rows": [
+    {
+      "path": "batch-a/S1_01.jpg",
+      "filename": "S1_01.jpg",
+      "bytes": 84196,
+      "width": 1200,
+      "height": 900,
+      "sha256": "03cce1bd6c376fe52bb77d8a4047733cd41076e5614939ebc91974f25274ce08"
+    },
+    {
+      "path": "batch-a/S1_02.jpg",
+      "filename": "S1_02.jpg",
+      "bytes": 86267,
+      "width": 1200,
+      "height": 900,
+      "sha256": "eb1f4a6329c1e1dd32fde6bb03330a8c24b53254dcbc6132dcfc468054f8c477"
+    },
+    {
+      "path": "batch-a/S1_03.jpg",
+      "filename": "S1_03.jpg",
+      "bytes": 90129,
+      "width": 1200,
+      "height": 900,
+      "sha256": "2105d12dca9601c2d76bcccbd19ca29d21e92a1d839b154be18bcfea3c456b6a"
+    },
+    {
+      "path": "batch-a/S2_01.jpg",
+      "filename": "S2_01.jpg",
+      "bytes": 77898,
+      "width": 1200,
+      "height": 900,
+      "sha256": "bfa1f08010f0eacf1886974529e3c1313f85cc45b24e1a5acae98f815e1f5cd8"
+    },
+    {
+      "path": "batch-a/S2_02.jpg",
+      "filename": "S2_02.jpg",
+      "bytes": 79131,
+      "width": 1200,
+      "height": 900,
+      "sha256": "6a734159a27f6c06191c09b30e07fa9bf7a5b3ff55e724a707c5b8699f5162a4"
+    },
+    {
+      "path": "batch-a/S2_03.jpg",
+      "filename": "S2_03.jpg",
+      "bytes": 82799,
+      "width": 1200,
+      "height": 900,
+      "sha256": "0d17a6c1c46202f51589761dbea0d97d8dc603df36fe96a484c30ab1d100ab61"
+    },
+    {
+      "path": "batch-a/S3_01.jpg",
+      "filename": "S3_01.jpg",
+      "bytes": 158480,
+      "width": 1200,
+      "height": 900,
+      "sha256": "22d45c7f63d869cbd40fc26fcb750d57082ffecd4dc4b4500fb68cf7fdca908e"
+    },
+    {
+      "path": "batch-a/S3_02.jpg",
+      "filename": "S3_02.jpg",
+      "bytes": 159446,
+      "width": 1200,
+      "height": 900,
+      "sha256": "3d8f2b3c531e2e81c205a75d10407b0700027cfd8054ecbb0d1bd4238f885825"
+    },
+    {
+      "path": "batch-a/S3_03.jpg",
+      "filename": "S3_03.jpg",
+      "bytes": 168408,
+      "width": 1200,
+      "height": 900,
+      "sha256": "f4fec822c9a6153a72324f0eb8ae36d44d1591748b29bf22e11400d295310064"
+    },
+    {
+      "path": "batch-a/S4_01.jpg",
+      "filename": "S4_01.jpg",
+      "bytes": 149888,
+      "width": 1200,
+      "height": 900,
+      "sha256": "72fda70ed01a82ff3aebedc0f901284a0b81f66f4ca0b3ca5b986d0d2ec918e0"
+    },
+    {
+      "path": "batch-a/S4_02.jpg",
+      "filename": "S4_02.jpg",
+      "bytes": 145148,
+      "width": 1200,
+      "height": 900,
+      "sha256": "047ff458716188cb01f561e0255c6a3ffe7f64aa6d8a025f48fd5a42013bccb4"
+    },
+    {
+      "path": "batch-a/S4_03.jpg",
+      "filename": "S4_03.jpg",
+      "bytes": 149935,
+      "width": 1200,
+      "height": 900,
+      "sha256": "6b45d4f037af58c4f1c9ceb77d35164497413cb4fffc6eb19b3b3d86747abcc6"
+    },
+    {
+      "path": "batch-b/S1_01.jpg",
+      "filename": "S1_01.jpg",
+      "bytes": 112904,
+      "width": 1200,
+      "height": 900,
+      "sha256": "4aa964d1fd9c986c25a2e291ac161932831469c80ada4ee1eb4603bd333a87a6"
+    }
+  ]
+}

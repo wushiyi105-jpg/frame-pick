@@ -10,34 +10,50 @@
   </section>
 
   {% if records %}
-<section class="current-strip"><div><span class="eyebrow">最近处理</span><b>{{ records[0].summary }}</b></div><span class="muted">{{ records[0].created_at[:10] }}</span></section>
-{% endif %}
+  <section class="current-strip"><div><span class="eyebrow">最近一单</span><b>{{ records[0].summary }}</b></div><span class="muted">{{ records[0].created_at[:10] }}</span></section>
+  {% endif %}
 
-  <div class="workspace">
+  <div class="workspace board-home">
     <section class="pad">
-      {% if error %}<div class="alert">{{ error }}</div>{% endif %}
-      {% if draft %}<div class="draftbar">已带入 AI 助手草稿；确认字段后再执行。<a href="/app">清掉</a></div>{% endif %}
-      <form method="post" action="/app/run" enctype="multipart/form-data">
-        {% for f in p.fields %}
-          {% if f.type == "file" %}
-            <label class="field"><span>{{ f.label }}</span><input type="file" name="{{ f.name }}" {% if f.multiple %}multiple{% endif %} accept="{{ f.accept|default('') }}"></label>
-          {% else %}
-            <label class="field"><span>{{ f.label }}</span><textarea name="{{ f.name }}" rows="{{ f.rows|default(4) }}" placeholder="{{ f.placeholder|default('') }}">{{ values.get(f.name,'') }}</textarea></label>
-          {% endif %}
-        {% endfor %}
-        <div class="actionline"><button class="btn" type="submit">{{ p.action }}</button><button class="btn ghost" type="button" id="fill-sample">填入样例</button>
-        <a class="btn ghost" href="/app/assistant">让 AI 帮我填</a></div>
-        <p class="fine">结果由本地规则复算；样例和真实资料都保留在记录里，可区分。</p>
+      {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+      {% if draft %}
+      <div class="draftbar">AI 草稿已带入旧版文本表单；照片工作台请直接上传 ZIP。<a href="/app">清掉</a></div>
+      <textarea name="photos" hidden>{{ values.get('photos','') }}</textarea>
+      {% endif %}
+      <div class="import-head">
+        <div>
+          <span class="eyebrow">01 · 导入</span>
+          <h2>把一组连拍放进来</h2>
+        </div>
+        <span class="stamp">ZIP · 保留目录</span>
+      </div>
+      <form class="upload-box" method="post" action="/app/import" enctype="multipart/form-data" id="import-form">
+        <label class="dropzone" for="archive">
+          <span class="drop-icon">＋</span>
+          <b>选择照片 ZIP</b>
+          <span>JPG / PNG / WebP，最多 200 张、80 MB。ZIP 内的目录会原样保留。</span>
+          <input id="archive" type="file" name="archive" accept=".zip,application/zip" required>
+        </label>
+        <div class="actionline">
+          <button class="btn" type="submit">导入并开始选片</button>
+          <button class="btn ghost" type="submit" formaction="/app/sample" formnovalidate>用内置样例</button>
+        </div>
+        <p class="fine">同名文件以完整路径区分；原图复制到记录目录后不再移动，选片只写状态。</p>
       </form>
+      <div class="rules">
+        <div><b>同组</b><span>文件名前缀 <code>S1_01</code> 自动归到 S1；没有前缀时按父目录。</span></div>
+        <div><b>比较</b><span>缩略图并排看构图，再打星；每组的交付张由你确认。</span></div>
+        <div><b>交付</b><span>每组至少一张才能确认；导出 CSV/Markdown 保留路径和 SHA-256。</span></div>
+      </div>
     </section>
 
     <aside class="side">
       <span class="eyebrow">最近处理</span>
-{% if records %}
+      {% if records %}
         {% for r in records %}
-          <a class="recent" href="/app/records/{{ r.id }}"><b>{{ r.summary[:52] }}</b><span>{{ r.created_at[:16].replace('T',' ') }}</span></a>
+          <a class="recent" href="/app/records/{{ r.id }}"><b>{{ r.summary[:54] }}</b><span>{{ r.created_at[:16].replace('T',' ') }} · {{ r.status }}</span></a>
         {% endfor %}
-      {% else %}<p class="empty">还没有记录。先用样例跑一单。</p>{% endif %}
+      {% else %}<p class="empty">还没有记录。先用内置样例跑一遍，看到真实的缩略图和选片结果。</p>{% endif %}
       <a class="side-link" href="/app/records">全部记录 →</a>
     </aside>
   </div>
@@ -45,11 +61,13 @@
 {% endblock %}
 {% block scripts %}
 <script>
-const sample = {{ p.sample|tojson }};
-document.getElementById('fill-sample')?.addEventListener('click', () => {
-  for (const [k, v] of Object.entries(sample)) {
-    const el = document.querySelector(`[name="${k}"]`);
-    if (el) { el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); }
+const form = document.getElementById('import-form');
+form?.addEventListener('submit', (event) => {
+  const button = event.submitter || form.querySelector('button[type=submit]');
+  if (button) {
+    button.disabled = true;
+    button.dataset.label = button.textContent;
+    button.textContent = '正在导入…';
   }
 });
 </script>

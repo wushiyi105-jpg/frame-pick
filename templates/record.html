@@ -1,34 +1,128 @@
 {% extends "base.html" %}
 {% block title %}{{ rec.result.title }}{% endblock %}
 {% block body %}
-<main class="shell">
+<main class="shell session-shell">
   <section class="hero small">
     <a class="backlink" href="/app">← 回到工作台</a>
     <span class="rule">{{ p.kicker }} · {{ rec.created_at[:16].replace('T',' ') }}</span>
     <h1>{{ rec.result.title }}</h1>
     <p class="deck">{{ rec.result.summary }}</p>
   </section>
+
+  {% if notice %}<div class="alert good" role="status">{{ notice }}</div>{% endif %}
+  {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+
   <div class="workspace detail">
     <section class="pad result-body">
+      {% if rec.result.groups %}
+      <div class="metrics compact">{% for m in rec.result.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
+      <div class="session-toolbar">
+        <span class="eyebrow">按组比较 · 点星评分 · 每组选交付张</span>
+        <span class="rev">revision {{ rec.result.revision }}{% if rec.result.finalized %} · 已锁定{% endif %}</span>
+      </div>
+      {% for group in rec.result.groups %}
+      <section class="photo-group" id="g-{{ group.name }}">
+        <div class="group-head">
+          <div><span class="eyebrow">连拍组</span><h3>{{ group.name }} <small>{{ group.photos|length }} 张</small></h3></div>
+          <div class="group-actions">
+            <span class="group-count">{{ group.selected_count }} 已选</span>
+            <button class="text-btn compare-btn" type="button"
+              data-a-src="{{ group.photos[0].thumb }}" data-b-src="{{ group.photos[1].thumb if group.photos|length > 1 else group.photos[0].thumb }}"
+              data-a-name="{{ group.photos[0].path }}" data-b-name="{{ group.photos[1].path if group.photos|length > 1 else group.photos[0].path }}"
+              data-a-full="/photo/{{ rec.id }}/{{ group.photos[0].id }}" data-b-full="/photo/{{ rec.id }}/{{ group.photos[1].id if group.photos|length > 1 else group.photos[0].id }}">并排对比</button>
+          </div>
+        </div>
+        <div class="photo-grid">
+          {% for photo in group.photos %}
+          <figure class="photo-card {% if photo.selected %}selected{% endif %}" id="p-{{ photo.id }}">
+            <a class="photo-frame" href="/photo/{{ rec.id }}/{{ photo.id }}" target="_blank" rel="noopener"><img src="{{ photo.thumb }}" alt="{{ photo.path }}"></a>
+            <div class="photo-body">
+              <div class="photo-top"><b>{{ photo.filename }}</b><span class="star-display" aria-label="评分 {{ photo.rating }}">{% for _ in range(photo.rating) %}★{% endfor %}{% for _ in range(5 - photo.rating) %}☆{% endfor %}</span></div>
+              <div class="photo-path">{{ photo.path }}</div>
+              <div class="photo-meta">{{ photo.width }}×{{ photo.height }} · {{ photo.bytes }} B · {{ photo.sha256[:10] }}</div>
+              {% if photo.same_name %}<span class="warn-badge">同名文件 · 按路径区分</span>{% endif %}
+              {% if photo.same_content %}<span class="warn-badge">内容重复</span>{% endif %}
+              {% if rec.result.finalized %}
+              <div class="locked-line">{% if photo.selected %}已交付{% else %}未入选{% endif %}</div>
+              {% else %}
+              <div class="photo-actions">
+                <form method="post" action="/app/records/{{ rec.id }}/decide" class="star-form">
+                  <input type="hidden" name="photo_id" value="{{ photo.id }}">
+                  <input type="hidden" name="action" value="rate">
+                  <input type="hidden" name="expected_revision" value="{{ rec.result.revision }}">
+                  <div class="stars">{% for n in range(1,6) %}<button type="submit" name="rating" value="{{ n }}" class="star {% if n <= photo.rating %}on{% endif %}" aria-label="评 {{ n }} 星">★</button>{% endfor %}</div>
+                </form>
+                <form method="post" action="/app/records/{{ rec.id }}/decide" class="select-form">
+                  <input type="hidden" name="photo_id" value="{{ photo.id }}">
+                  <input type="hidden" name="action" value="{{ 'unselect' if photo.selected else 'select' }}">
+                  <input type="hidden" name="expected_revision" value="{{ rec.result.revision }}">
+                  <button class="btn small {% if photo.selected %}ghost{% endif %}" type="submit">{{ '取消入选' if photo.selected else '选这张' }}</button>
+                </form>
+              </div>
+              {% endif %}
+            </div>
+          </figure>
+          {% endfor %}
+        </div>
+      </section>
+      {% endfor %}
+
+      <div class="deliver-bar">
+        <div><span class="eyebrow">交付确认</span><p>每组至少选 1 张；确认后锁定记录，原图仍不改动。</p></div>
+        {% if rec.result.finalized %}
+        <span class="badge ok">已确认交付</span>
+        {% else %}
+        <form method="post" action="/app/records/{{ rec.id }}/finalize">
+          <input type="hidden" name="expected_revision" value="{{ rec.result.revision }}">
+          <button class="btn" type="submit">确认交付名单</button>
+        </form>
+        {% endif %}
+      </div>
+      {% else %}
       <div class="metrics">{% for m in rec.result.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
       {% for section in rec.result.sections %}
-        <section class="sect">
-          <h3>{{ section.heading }}</h3>
-          {% if section.type == 'table' %}
-            <div class="mini-table"><table><thead><tr>{% for c in section.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in section.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-          {% elif section.type == 'list' %}
-            <ul class="bullet">{% for item in section["items"] %}<li>{{ item }}</li>{% endfor %}</ul>
+        <section class="sect"><h3>{{ section.heading }}</h3>
+          {% if section.type == 'table' %}<div class="mini-table"><table><thead><tr>{% for c in section.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in section.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+          {% elif section.type == 'list' %}<ul class="bullet">{% for item in section["items"] %}<li>{{ item }}</li>{% endfor %}</ul>
           {% else %}<p>{{ section.text }}</p>{% endif %}
         </section>
       {% endfor %}
-      <details class="source"><summary>查看本次输入（可复核）</summary>{% for k, v in rec.fields.items() %}<label class="kv"><b>{{ k }}</b><span>{{ v }}</span></label>{% endfor %}</details>
+      {% endif %}
+
+      <details class="source"><summary>查看本次输入与来源（可复核）</summary>{% for k, v in rec.fields.items() %}<label class="kv"><b>{{ k }}</b><span>{{ v }}</span></label>{% endfor %}</details>
     </section>
     <aside class="side actions">
-      <a class="btn" href="/app/records/{{ rec.id }}.md">导出 Markdown</a>
-      <a class="btn ghost" href="/app/records/{{ rec.id }}.csv">导出 CSV</a>
-      <a class="btn ghost" href="/app">再跑一单</a>
-      <p class="fine">下载文件由同一份计算结果生成。</p>
+      <a class="btn" href="/app/records/{{ rec.id }}.csv">导出选片 CSV</a>
+      <a class="btn ghost" href="/app/records/{{ rec.id }}.md">导出 Markdown</a>
+      <a class="btn ghost" href="/app">再导一组</a>
+      <p class="fine">CSV 每行保留组、路径、尺寸、评分、入选和 SHA-256；导出不复制原图。</p>
+      <p class="fine">同名照片不会合并；路径不同即两条记录。</p>
     </aside>
   </div>
+
+  <dialog class="compare-dialog" id="compareDialog">
+    <div class="compare-head"><span class="eyebrow">并排对比</span><button class="text-btn" type="button" id="closeCompare">关闭</button></div>
+    <div class="compare-grid">
+      <figure><img id="compareA" alt="对比照片 A"><figcaption id="compareAName"></figcaption></figure>
+      <figure><img id="compareB" alt="对比照片 B"><figcaption id="compareBName"></figcaption></figure>
+    </div>
+    <p class="fine">左、右为同一组的前两张；点缩略图可打开原图。选择仍以卡片上的「选这张」为准。</p>
+  </dialog>
 </main>
+{% endblock %}
+{% block scripts %}
+<script>
+const dialog = document.getElementById('compareDialog');
+document.querySelectorAll('.compare-btn').forEach(button => {
+  button.addEventListener('click', () => {
+    document.getElementById('compareA').src = button.dataset.aFull;
+    document.getElementById('compareB').src = button.dataset.bFull;
+    document.getElementById('compareAName').textContent = button.dataset.aName;
+    document.getElementById('compareBName').textContent = button.dataset.bName;
+    dialog.showModal();
+  });
+});
+document.getElementById('closeCompare')?.addEventListener('click', () => dialog.close());
+dialog?.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+</script>
 {% endblock %}

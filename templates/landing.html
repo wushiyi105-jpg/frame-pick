@@ -7,17 +7,15 @@
     <h1>{{ p.headline }}</h1>
     <p class="deck">{{ p.deck }}</p>
     <div class="steps">{% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}</div>
-    <div class="cta-row"><a class="btn" href="/app">{{ p.action }}</a><a class="btn ghost" href="/app">打开工作台</a></div>
+    <div class="cta-row"><a class="btn" href="/app">打开选片台</a><a class="btn ghost" href="/help">看导入规则</a></div>
+    <div class="proof-line"><span>本地单机</span><span>原图不覆盖</span><span>同名看路径</span></div>
   </section>
   <section class="proof">
-    <span class="eyebrow">真实样例的结果</span>
-    <h2>{{ sample.title }}</h2>
-    <p>{{ sample.summary }}</p>
-    <div class="metrics">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
-    {% for section in sample.sections[:1] %}
-      <div class="mini-table"><table><thead><tr>{% for c in section.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in section.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-    {% endfor %}
-    <p class="fine">这是本地种子数据的实际输出，不是效果图。</p>
+    <span class="eyebrow">真实样例的结果 · 同一批本地文件</span>
+    <h2>{{ sample.summary }}</h2>
+    <div class="sample-strip">{% for photo in sample_photos %}<figure><img src="{{ photo.thumb }}" alt="{{ photo.path }}" loading="lazy"><figcaption>{{ photo.filename }}<br><span>{{ photo.path }}</span></figcaption></figure>{% endfor %}</div>
+    <div class="metrics compact">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
+    <p class="fine">样例 ZIP 里有 13 张实际 JPG：4 组连拍，另含一张同名不同路径的 S1_01.jpg。缩略图由服务端 Pillow 从原图生成，不是占位图。</p>
   </section>
 </main>
 {% endblock %}
