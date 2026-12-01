@@ -63,6 +63,7 @@ FastAPI + Jinja + SQLite + SQLAlchemy + Alembic + Pydantic + Typer + Pillow，Py
 
 ```powershell
 uv run ruff check .
+uv run mypy frame_pick
 uv run pytest
 uv run alembic upgrade head
 ```
@@ -92,6 +93,15 @@ MIT。
 - 桌面 1280、手机 390 跑完整主流程；360 验证窄屏布局。含同名路径、星级、入选、并排对比、确认交付、400/409 和 1.2s 响应延迟忙态。
 - 完整截图清单、哈希、触区测量与失败状态见 `assets/evidence/frame-pick-v0.1.3-ui.json`；手机主流程录屏见 `assets/frame-pick-v0.1.3-mobile-flow.webm`（Playwright 390×844 模拟，不是真机）。
 
+### v0.1.4 设置保存
+
+![设置保存 1280](assets/shots/frame-pick-v0.1.4-settings-1280-saved.png)
+
+![设置保存 390](assets/shots/frame-pick-v0.1.4-settings-390-saved.png)
+
+- 桌面 1280 初始、保存后、去查询串刷新，以及手机 390 保存后共 4 张同提交截图；保存为真实表单 POST，303 到 `?saved=1` 后显示“设置已保存”，刷新后提示消失、称呼/单位保留。
+- 逐项检查与哈希见 `assets/evidence/frame-pick-v0.1.4-settings-ui.json`；手机为 390×844/DPR 2 模拟，不是真机。
+
 ## 作者
 
-Beatriz Heinbach · 邮箱 BeatrizHeinbach@outlook.com
+小米 · GitHub [@wushiyi105-jpg](https://github.com/wushiyi105-jpg) · 17612850106

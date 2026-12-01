@@ -1,6 +1,7 @@
 """产品配置：文案、字段、样例和主题只在这里改。"""
+from typing import Any
 
-PRODUCT = {
+PRODUCT: dict[str, Any] = {
   "name": "Frame Pick",
   "scope": "local",
   "slug": "frame-pick",

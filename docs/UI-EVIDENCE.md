@@ -1,5 +1,20 @@
 # UI 证据
 
+## v0.1.4 设置页（同提交）
+
+本机真实服务 + Playwright 1.65 + Edge 158.0.4370.45 headless。4 张截图，均为 CSS 视口截图；手机不是真机。
+
+| 文件 | 视口 | 页面 |
+| --- | --- | --- |
+| `assets/shots/frame-pick-v0.1.4-settings-1280-initial.png` | 1280×900 | 设置初始态，页脚 v0.1.4 |
+| `assets/shots/frame-pick-v0.1.4-settings-1280-saved.png` | 1280×900 | 保存后，显示“设置已保存” |
+| `assets/shots/frame-pick-v0.1.4-settings-1280-refreshed.png` | 1280×900 | 去掉查询串刷新，提示消失、值保留 |
+| `assets/shots/frame-pick-v0.1.4-settings-390-saved.png` | 390×844 / DPR 2 | 手机保存后，无横向溢出 |
+
+真实表单 POST 303 到 `/app/settings?saved=1`；桌面保存“小米/张”，手机保存“小米手机/组”，`data/ui-v014/settings.json` 与页面值一致。逐项检查、哈希和视口见 `assets/evidence/frame-pick-v0.1.4-settings-ui.json`；桌面与手机 4 组检查全 true。
+
+## v0.1.3 主流程（历史）
+
 本仓 8 张真实浏览器截图，均由 Playwright 驱动 Chrome、按 CSS 视口尺寸截取。
 
 | 文件 | 视口 | 页面 |

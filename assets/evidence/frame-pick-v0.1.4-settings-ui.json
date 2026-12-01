@@ -1,0 +1,94 @@
+{
+  "product": "Frame Pick",
+  "version": "v0.1.4",
+  "generated_at": "2026-12-01T23:44:22+0800",
+  "browser": {
+    "engine": "Chromium",
+    "channel": "msedge",
+    "version": "158.0.4370.45",
+    "headless": true
+  },
+  "server": "http://127.0.0.1:8034",
+  "device_note": "1280×900 桌面与 390×844/DPR 2 手机均为 Playwright CSS 视口模拟，不是手机真机。",
+  "runtime": {
+    "db": "data\\ui-v014\\frame-pick-v014.db",
+    "settings": "data\\ui-v014\\settings.json"
+  },
+  "checks": {
+    "desktop_initial": {
+      "footer_has_v014": true,
+      "notice_absent": true,
+      "display_name": "本机用户",
+      "unit": "件",
+      "no_horizontal_overflow": true
+    },
+    "desktop_saved": {
+      "url": "http://127.0.0.1:8034/app/settings?saved=1",
+      "notice": "设置已保存。",
+      "display_name": "小米",
+      "unit": "张",
+      "settings_file": {
+        "display_name": "小米",
+        "unit": "张"
+      },
+      "no_horizontal_overflow": true
+    },
+    "desktop_refreshed": {
+      "notice_absent": true,
+      "display_name": "小米",
+      "unit": "张",
+      "no_horizontal_overflow": true
+    },
+    "mobile_saved": {
+      "url": "http://127.0.0.1:8034/app/settings?saved=1",
+      "notice": "设置已保存。",
+      "display_name": "小米手机",
+      "unit": "组",
+      "settings_file": {
+        "display_name": "小米手机",
+        "unit": "组"
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 2,
+      "no_horizontal_overflow": true,
+      "initial_no_horizontal_overflow": true
+    }
+  },
+  "shots": [
+    {
+      "name": "frame-pick-v0.1.4-settings-1280-initial.png",
+      "bytes": 40876,
+      "sha256": "ebc3605eb05b0a7dcdf54e33ae4047d9e765576602c58814b2b9e54f426308c6",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "name": "frame-pick-v0.1.4-settings-1280-saved.png",
+      "bytes": 41752,
+      "sha256": "078553ec8088e31d232bd2d9ac3fbb3c046095f841980e39ffbed2deb961f1b8",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "name": "frame-pick-v0.1.4-settings-1280-refreshed.png",
+      "bytes": 40685,
+      "sha256": "0409b91ee2648332b1c3b90dc3c36642f5938d2b3baf88b448f88005d0043367",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "name": "frame-pick-v0.1.4-settings-390-saved.png",
+      "bytes": 103142,
+      "sha256": "7068b5e25543db053ffbe06aaf5f6d269684afdf7fc6efaf77dfe7149b7fb249",
+      "width": 780,
+      "height": 1688
+    }
+  ],
+  "summary": {
+    "passed": 4,
+    "groups": 4
+  }
+}

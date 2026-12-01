@@ -5,6 +5,7 @@
   <p class="eyebrow">本机设置</p>
   <h1>先确认称呼和单位。</h1>
   <p class="lede">这些设置只保存在本机 data/settings.json；模型 Key 单独加密，不写进这个文件的可读字段。</p>
+  {% if saved %}<div class="alert good" role="status">设置已保存。</div>{% endif %}
 </section>
 <section class="grid two">
   <article class="card">

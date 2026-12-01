@@ -30,3 +30,26 @@ def test_bad_input_returns_form_error():
     response = client.post("/app/run", data={f["name"]: "" for f in PRODUCT["fields"]})
     assert response.status_code == 400
     assert "alert" in response.text
+
+
+def test_settings_save_redirects_and_persists_after_refresh():
+    client = TestClient(app)
+    response = client.post(
+        "/app/settings",
+        data={"display_name": "小米", "unit": "张"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/app/settings?saved=1"
+
+    saved = client.get("/app/settings?saved=1")
+    assert saved.status_code == 200
+    assert "设置已保存" in saved.text
+    assert 'value="小米"' in saved.text
+    assert 'value="张"' in saved.text
+
+    refreshed = client.get("/app/settings")
+    assert refreshed.status_code == 200
+    assert "设置已保存" not in refreshed.text
+    assert 'value="小米"' in refreshed.text
+    assert 'value="张"' in refreshed.text

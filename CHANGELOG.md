@@ -1,5 +1,14 @@
 # 变更记录
 
+## 0.1.4 · 2026-12-01
+
+- 设置页保存改为 `POST 303 /app/settings?saved=1`，页面显示“设置已保存”；直接刷新后提示消失、称呼与单位保留。
+- 新增 `FRAME_PICK_SETTINGS` 覆盖设置文件路径，测试和 UI 采集不再读写本机 `data/settings.json`。
+- 包级 mypy 进入 dev 依赖与 CI：`uv run mypy frame_pick`，21 个源文件 0 问题。
+- 补桌面 1280 初始/保存/刷新与手机 390 保存共 4 张同提交 Edge 截图，证据见 `assets/evidence/frame-pick-v0.1.4-settings-ui.json`。
+- 新增设置保存/刷新测试；本机 17/17、coverage 77%。
+- 边界：手机证据为 Playwright 390×844/DPR 2 模拟，不是真机；真实用户试用、真实模型连接仍未验证。
+
 ## 0.1.1 · 2026-11-29
 
 - 新增独立模型设置页 `/app/settings/ai`：OpenAI 兼容 Base URL、模型名、Key；Key 以 Fernet 密文本机保存，页面只显示末四位。
