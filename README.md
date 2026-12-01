@@ -94,4 +94,4 @@ MIT。
 
 ## 作者
 
-小米 · GitHub [@wushiyi105-jpg](https://github.com/wushiyi105-jpg) · 17612850106
+Beatriz Heinbach · 邮箱 BeatrizHeinbach@outlook.com
