@@ -15,5 +15,6 @@
 
 - 本机：21/21 通过，coverage 76%；`ruff check .` 通过；`mypy frame_pick` 22 个源文件 0 问题。
 - UI 证据：`scripts/capture_review_v015.py` 起真实 uvicorn + 本地桩，Chromium 抓 6 张截图、复核 UI JSON、复核 Markdown 与桩轨迹；见 `docs/V0.1.5-VERIFICATION.md`。
-- 代码提交与 master CI run 号在推送并回读后补写；tag 与 Release 并入整批交付阶段统一处理。
+- 代码提交：`af6322620e2eea855ce34f5472ae19b1b9281a61`；master CI run `46899523704` / job `143524957795` success。
+- tag 与 Release 并入整批交付阶段统一处理。
 - 边界：手机为 Playwright 视口模拟，不是真机；真实模型 Key、真实用户试用、弱网/旧安卓未验证；本地桩不代表真实模型输出质量。
