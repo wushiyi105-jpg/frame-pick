@@ -198,3 +198,64 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
   .photo-actions{gap:4px}
   .stars .star{min-width:44px}
 }
+
+/* ---- AI review ---- */
+:root{--good:var(--accent2);--danger:var(--accent)}
+.muted{color:var(--muted)}
+.review-shell{max-width:1120px;margin:0 auto;padding:0 4px 54px}
+.review-hero{padding-bottom:14px}
+.review-shell .grid.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:0 0 20px}
+.review-shell .card{background:var(--surface);border:1px solid var(--line);padding:20px;min-width:0;border-radius:var(--radius)}
+.review-shell .cardhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
+.review-shell .cardhead h2{font-family:var(--display);font-size:20px;margin:0}
+.review-shell .card label{display:block;margin-bottom:12px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.review-shell .card label input,.review-shell .card label textarea{display:block;margin-top:5px;font-size:14px}
+.review-shell textarea{min-height:240px;resize:vertical}
+.review-shell input[readonly]{background:color-mix(in srgb,var(--line) 18%,transparent)}
+.pill{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--line);border-radius:999px;font-size:11px;color:var(--muted)}
+.pill.ok{border-color:var(--good);color:var(--good)}
+.pill.bad{border-color:var(--danger);color:var(--danger)}
+.pill.warn{border-color:var(--accent);color:var(--accent)}
+.review-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 0 20px}
+.review-summary .metric{padding:12px 14px;border-right:1px solid var(--line)}
+.review-summary .metric:last-child{border-right:0}
+.review-summary .metric.bad b{color:var(--danger)}
+.review-summary .metric.good b{color:var(--good)}
+.review-consent{margin-top:8px}
+.review-list{margin:8px 0 0;padding-left:20px;font-size:13px}
+.review-list li{margin:6px 0}
+.notice{padding:11px 14px;border:1px solid var(--accent2);background:color-mix(in srgb,var(--accent2) 8%,transparent);border-radius:var(--radius);font-size:13px;margin-bottom:18px}
+.notice.good{border-color:var(--good);background:color-mix(in srgb,var(--good) 8%,transparent)}
+.notice.warn{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.notice ul{margin:6px 0 0;padding-left:18px}
+.standalone{margin-top:14px}
+.tablewrap{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);-webkit-overflow-scrolling:touch}
+.review-table{width:100%;border-collapse:collapse;font-size:12px;background:var(--surface)}
+.review-table th,.review-table td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:8px 10px}
+.review-table th{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.review-table tr.badrow td{background:color-mix(in srgb,var(--danger) 6%,transparent)}
+.review-table code{font-size:11px}
+.review-table pre{white-space:pre-wrap;margin:4px 0 0;font-size:11px;max-height:240px;overflow:auto}
+.citation-list{display:grid;gap:0;margin-top:12px;border-top:1px solid var(--line)}
+.citation-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,38%);gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
+.citation-row b{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.citation-row span{display:block;font-size:12px;overflow-wrap:anywhere}
+.citation-row code{font-size:10px;max-width:100%;white-space:normal;word-break:break-all;overflow-wrap:anywhere}
+.side-note{border-left:3px solid var(--accent2);padding:8px 0 8px 10px;margin:16px 0;font-size:12px}
+.side-note b{display:block;font-size:12px}
+.side-note span{color:var(--muted);font-size:11px}
+.checkline{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+@media(max-width:900px){
+  .review-shell .grid.two{grid-template-columns:1fr}
+  .review-summary{grid-template-columns:1fr 1fr}
+  .review-summary .metric:nth-child(2n){border-right:0}
+  .review-summary .metric{border-bottom:1px solid var(--line)}
+}
+@media(max-width:560px){
+  .review-shell .card{padding:16px}
+  .review-table thead{display:none}
+  .review-table tr{display:block;border-bottom:1px solid var(--line);padding:7px 0}
+  .review-table td{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;border:0;padding:4px 0}
+  .citation-row{grid-template-columns:1fr}
+  .review-shell .btn{width:100%}
+}

@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from sqlalchemy import JSON, DateTime, String, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
@@ -40,6 +42,10 @@ def init_db() -> None:
 
 class RevisionConflict(ValueError):
     """页面修订号已过期。"""
+
+    def __init__(self, message: str, current: int | None = None) -> None:
+        super().__init__(message)
+        self.current = current
 
 
 class SqlStore:
@@ -84,6 +90,57 @@ class SqlStore:
             rows = db.scalars(select(Record).where(Record.kind == kind).order_by(Record.created_at.desc()).limit(limit)).all()
             return [{"id": r.id, "status": r.status, "summary": r.result.get("summary", ""),
                      "created_at": r.created_at.isoformat()} for r in rows]
+
+    # ---- AI 复核草稿 ----
+    def save_review(self, source_record_id: str, result: dict[str, Any]) -> str:
+        review_id = uuid4().hex[:12]
+        fields = {"source_record_id": source_record_id, "revision": 1}
+        with SessionLocal.begin() as db:
+            db.add(Record(id=review_id, kind="frame-review", status="draft",
+                          fields=fields, result=result))
+        return review_id
+
+    def get_review(self, review_id: str) -> dict[str, Any] | None:
+        with SessionLocal() as db:
+            row = db.get(Record, review_id)
+            if row is None or row.kind != "frame-review":
+                return None
+            return {"id": row.id, "kind": row.kind, "status": row.status,
+                    "fields": row.fields, "result": row.result,
+                    "created_at": row.created_at.isoformat()}
+
+    def update_review(self, review_id: str, body: str, expected_revision: int, edited_at: str) -> int:
+        conn = sqlite3.connect(str(DB_PATH), timeout=8, isolation_level=None)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT fields, result FROM records WHERE id = ?", (review_id,)).fetchone()
+            if row is None:
+                conn.rollback()
+                raise KeyError(review_id)
+            fields = dict(json.loads(row["fields"]))
+            result = dict(json.loads(row["result"]))
+            current = int(fields.get("revision", 1))
+            if current != int(expected_revision):
+                conn.rollback()
+                raise RevisionConflict(f"当前 revision={current}", current)
+            result.setdefault("memo", {})["body"] = body[:6000]
+            result["memo"]["edited_at"] = edited_at
+            result["revision"] = current + 1
+            fields["revision"] = current + 1
+            conn.execute(
+                "UPDATE records SET status='draft', fields=?, result=? WHERE id=?",
+                (json.dumps(fields, ensure_ascii=False),
+                 json.dumps(result, ensure_ascii=False), review_id),
+            )
+            conn.commit()
+            return current + 1
+        except Exception:
+            if conn.in_transaction:
+                conn.rollback()
+            raise
+        finally:
+            conn.close()
 
 
 store = SqlStore()

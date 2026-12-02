@@ -5,6 +5,7 @@ import csv
 import io
 import mimetypes
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -19,6 +20,7 @@ from frame_pick.adapters import media
 from frame_pick.adapters.db import RevisionConflict, init_db, store
 from frame_pick.adapters.model_api import OpenAICompatibleClient
 from frame_pick.app.assistant import generate_draft
+from frame_pick.app.review import ReviewError, review_markdown, run_review
 from frame_pick.app.service import execute
 from frame_pick.domain.reconcile import DomainError
 from frame_pick.domain.selection import apply_decision, build_result, finalize
@@ -195,6 +197,24 @@ def _record_or_none(record_id: str) -> dict[str, Any] | None:
     return rec
 
 
+def _photo_record(record_id: str) -> dict[str, Any] | None:
+    rec = _record_or_none(record_id)
+    if rec is None or not rec["result"].get("photos"):
+        return None
+    return rec
+
+
+def _review_view(request: Request, rec: dict[str, Any] | None, review: dict[str, Any] | None,
+                 error: str = "", saved: bool = False, status_code: int = 200) -> HTMLResponse:
+    return TEMPLATES.TemplateResponse(request, "review.html", {
+        "rec": rec,
+        "review": review,
+        "ai": settings_store.ai_view(),
+        "error": error,
+        "saved": saved,
+    }, status_code=status_code)
+
+
 @app.post("/app/records/{record_id}/decide")
 def decide(request: Request, record_id: str, photo_id: str = Form(...), action: str = Form(...),
            rating: int = Form(0), expected_revision: int = Form(0)):
@@ -233,6 +253,85 @@ def confirm_delivery(request: Request, record_id: str, expected_revision: int = 
                                          {"rec": rec, "notice": "",
                                           "error": "页面已更新，请刷新后再提交"}, status_code=409)
     return RedirectResponse(f"/app/records/{record_id}?notice={quote('已确认交付，名单已锁定')}", status_code=303)
+
+
+@app.get("/app/records/{record_id}/review", response_class=HTMLResponse)
+def review_page(request: Request, record_id: str):
+    rec = _photo_record(record_id)
+    if rec is None:
+        return PlainTextResponse("选片记录不存在", status_code=404)
+    return _review_view(request, rec, None)
+
+
+@app.post("/app/records/{record_id}/review")
+def review_run(request: Request, record_id: str, confirm_send: str = Form("")):
+    rec = _photo_record(record_id)
+    if rec is None:
+        return PlainTextResponse("选片记录不存在", status_code=404)
+    if confirm_send != "1":
+        return _review_view(request, rec, None, error="请先勾选确认发送范围，再让模型复核。", status_code=400)
+    config = settings_store.ai_config()
+    if config is None:
+        return _review_view(
+            request, rec, None,
+            error="尚未保存完整的 Base URL、模型名和 Key；请先到模型设置，或继续手工选片。",
+        )
+    try:
+        review = run_review(rec, build_model_client(config), model_label=config["model"])
+    except (ModelError, ReviewError, SettingsError) as exc:
+        message = exc.message if isinstance(exc, ModelError) else str(exc)
+        return _review_view(request, rec, None, error=message, status_code=400)
+    review_id = store.save_review(record_id, review)
+    return RedirectResponse(f"/app/reviews/{review_id}", status_code=303)
+
+
+@app.get("/app/reviews/{review_id}.md", response_class=PlainTextResponse)
+def review_export_md(review_id: str):
+    review = store.get_review(review_id)
+    if review is None:
+        return PlainTextResponse("AI 复核记录不存在", status_code=404)
+    return PlainTextResponse(review_markdown(review), media_type="text/markdown; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="{review_id}.md"'})
+
+
+@app.get("/app/reviews/{review_id}", response_class=HTMLResponse)
+def review_detail(request: Request, review_id: str, saved: int = 0):
+    review = store.get_review(review_id)
+    if review is None:
+        return PlainTextResponse("AI 复核记录不存在", status_code=404)
+    rec = _photo_record(str(review["result"].get("source_record_id", "")))
+    if rec is None:
+        return PlainTextResponse("原选片记录不存在", status_code=404)
+    return _review_view(request, rec, review, saved=bool(saved))
+
+
+@app.post("/app/reviews/{review_id}/memo")
+def review_save_memo(request: Request, review_id: str, memo_body: str = Form(""), expected_revision: int = Form(...)):
+    review = store.get_review(review_id)
+    if review is None:
+        return PlainTextResponse("AI 复核记录不存在", status_code=404)
+    body = memo_body.strip()
+    if not body:
+        return PlainTextResponse("选片备忘录不能为空", status_code=400)
+    result = review["result"]
+    result["memo"]["body"] = body[:6000]
+    result["memo"]["edited_at"] = datetime.now(timezone.utc).isoformat()
+    try:
+        store.update_review(review_id, body, expected_revision, result["memo"]["edited_at"])
+    except RevisionConflict as exc:
+        current = store.get_review(review_id)
+        if current is None:
+            return PlainTextResponse("AI 复核记录不存在", status_code=404)
+        rec = _photo_record(str(current["result"].get("source_record_id", "")))
+        if rec is None:
+            return PlainTextResponse("原选片记录不存在", status_code=404)
+        current["result"]["memo"]["body"] = body[:6000]
+        return _review_view(
+            request, rec, current,
+            error=f"{exc}；你刚才的编辑已保留，可直接再次保存。",
+            status_code=409,
+        )
+    return RedirectResponse(f"/app/reviews/{review_id}?saved=1", status_code=303)
 
 
 @app.get("/media/{record_id}/{photo_id}.jpg")

@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}AI 复核 · {{ rec.result.title if rec else '照片选片' }}{% endblock %}
+{% block body %}
+<main class="shell review-shell">
+  <section class="hero small review-hero">
+    <a class="backlink" href="/app/records/{{ rec.id if rec else '' }}">← 回到选片记录</a>
+    <span class="rule">AI 选片复核 · 记录 {{ rec.id if rec else '' }}</span>
+    <h1>{{ rec.result.title if rec else '照片选片单' }}</h1>
+    <p class="deck">模型只读已整理的照片清单、组分布、评分选择和工具返回；判断、解释和选片备忘录都要人工核对，保存草稿不改变原选片记录。</p>
+  </section>
+
+  {% if error %}<div class="alert standalone">{{ error }}</div>{% endif %}
+  {% if saved %}<div class="notice ok standalone">选片备忘录已保存；刷新后仍保留，可继续编辑或导出 Markdown。</div>{% endif %}
+  {% if review and review.result.counts.problems %}<div class="notice warn standalone"><b>{{ review.result.counts.problems }} 项待处理</b>：{{ review.result.counts.missing_groups|length }} 组未选交付张、{{ review.result.counts.duplicate_names }} 张同名、{{ review.result.counts.duplicate_content }} 张内容重复；未确认前不要锁定交付名单。</div>{% endif %}
+
+  {% macro citation_table(items) %}
+    {% if items %}
+    <div class="citation-list">
+      {% for item in items %}
+      <div class="citation-row">
+        <div><b>{{ item.label }}</b><span>{{ item.value }}</span></div>
+        <code>{{ item.source }}</code>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endmacro %}
+
+  {% if not review %}
+  <section class="grid two review-consent">
+    <article class="card">
+      <div class="cardhead"><h2>复核前确认</h2><span class="pill {{ 'ok' if ai.configured else 'warn' }}">{{ '模型已配置' if ai.configured else '模型未配置' }}</span></div>
+      <p>本次会发送：记录 ID、压缩包名、选片摘要、指标、照片组/文件/路径/评分/入选/同名重复标记和工具返回。</p>
+      <p class="muted">不发送原图绝对路径、上传原文件、照片内容、模型 Key、设置和原始表单。模型供应商由你在模型设置里填写。</p>
+      <form method="post" action="/app/records/{{ rec.id }}/review">
+        <label class="checkline"><input type="checkbox" name="confirm_send" value="1" required> 我已核对发送范围，同意让模型读取这些业务字段</label>
+        <div class="actionline">
+          <button class="btn" type="submit">开始 AI 复核</button>
+          <a class="btn ghost" href="/app/records/{{ rec.id }}">继续手工选片</a>
+        </div>
+      </form>
+      <p class="fine">未配置模型时不会用本地规则假装 AI；可以回到选片记录手工比较、评分和选出交付张。</p>
+    </article>
+    <article class="card">
+      <div class="cardhead"><h2>这次会做什么</h2></div>
+      <ol class="review-list">
+        <li><b>规划</b>：先读本次选片摘要；有未选组或重复时读取待处理组，再读取一条照片，最后读取交付依据，工具结果会改变下一步。</li>
+        <li><b>判断</b>：给出风险等级、问题类型、判断理由和可定位来源。</li>
+        <li><b>解释</b>：说明哪些组已选、哪些未选，以及同名/内容重复为什么不能直接交付。</li>
+        <li><b>生成</b>：起草一份可编辑、可保存、可导出的选片处置备忘录。</li>
+      </ol>
+      <p class="fine">组、已选、同名、内容重复和未选组仍由原领域代码计算；模型不改写这些结果。</p>
+    </article>
+  </section>
+  {% else %}
+  <section class="review-summary">
+    <div class="metric {{ 'bad' if review.result.judgment.severity in ['high','medium'] else 'good' }}"><span>风险</span><b>{{ review.result.severity_label }}</b></div>
+    <div class="metric"><span>问题类型</span><b>{{ review.result.judgment.categories|join('、') or '无' }}</b></div>
+    <div class="metric"><span>待处理项</span><b>{{ review.result.counts.problems }}</b></div>
+    <div class="metric"><span>工具步骤</span><b>{{ review.result.tool_trace|length }}</b></div>
+  </section>
+
+  <section class="grid two">
+    <article class="card">
+      <div class="cardhead"><h2>判断</h2><span class="pill {{ 'bad' if review.result.judgment.severity in ['high','medium'] else 'ok' }}">{{ review.result.severity_label }}</span></div>
+      <p>{{ review.result.judgment.rationale }}</p>
+      {% if review.result.judgment.uncertainties %}<div class="notice warn"><b>待核实</b><ul>{% for item in review.result.judgment.uncertainties %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+      {{ citation_table(review.result.judgment.citations) }}
+    </article>
+    <article class="card">
+      <div class="cardhead"><h2>解释</h2><span class="pill">可定位来源</span></div>
+      <p>{{ review.result.explanation.summary }}</p>
+      {% if review.result.explanation.points %}<ul class="review-list">{% for item in review.result.explanation.points %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+      {% if review.result.explanation.uncertainty %}<p class="fine">待核实：{{ review.result.explanation.uncertainty }}</p>{% endif %}
+      {{ citation_table(review.result.explanation.citations) }}
+    </article>
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>工具轨迹</h2><span class="fine">模型每步读取真实返回值后再决定下一步</span></div>
+    <div class="tablewrap"><table class="review-table trace">
+      <thead><tr><th>步</th><th>工具</th><th>返回摘要</th><th>参数 / 错误</th></tr></thead>
+      <tbody>
+      {% for step in review.result.tool_trace %}
+        <tr class="{{ 'badrow' if step.error else '' }}">
+          <td data-label="步">{{ step.step }}</td><td data-label="工具"><code>{{ step.tool }}</code></td><td data-label="返回摘要">{{ step.summary }}</td>
+          <td data-label="参数 / 错误">{% if step.error %}<span class="pill bad">失败</span> {{ step.error }}{% else %}<details><summary>查看参数与原始返回</summary><pre>{{ step.args|tojson(indent=2) }}{% if step.result %}{{ step.result|tojson(indent=2) }}{% endif %}</pre></details>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="grid two">
+    <article class="card">
+      <div class="cardhead"><h2>选片处置备忘录</h2><span class="pill warn">需人工核对</span></div>
+      <p class="muted">草稿可编辑后保存；保存和导出都不改变原选片记录，也不自动外发。</p>
+      <form method="post" action="/app/reviews/{{ review.id }}/memo">
+        <input type="hidden" name="expected_revision" value="{{ review.result.revision }}">
+        <label>标题<input type="text" value="{{ review.result.memo.title }}" readonly></label>
+        <label>正文<textarea name="memo_body" rows="16">{{ review.result.memo.body }}</textarea></label>
+        <div class="actionline">
+          <button class="btn" type="submit">保存备忘录</button>
+          <a class="btn ghost" href="/app/reviews/{{ review.id }}.md">导出 Markdown</a>
+        </div>
+      </form>
+      {% if review.result.memo.edited_at %}<p class="fine">最后编辑：{{ review.result.memo.edited_at[:19].replace('T',' ') }}</p>{% endif %}
+      {{ citation_table(review.result.memo.citations) }}
+    </article>
+    <article class="card">
+      <div class="cardhead"><h2>本次发送范围</h2><span class="pill">{{ review.result.model_label or '模型' }}</span></div>
+      <p>{{ review.result.sent_scope.fields }}</p>
+      <p class="fine">未发送：{{ review.result.sent_scope.excluded }}。</p>
+      <div class="side-note"><b>失败后怎么继续</b><span>模型超时、返回不合法或工具失败时，原记录和输入都保留；可回到选片记录手工比较，或重新发起复核。</span></div>
+      <div class="actionline">
+        <a class="btn ghost" href="/app/records/{{ rec.id if rec else review.result.source_record_id }}">回到选片记录</a>
+        <a class="btn ghost" href="/app/records/{{ rec.id if rec else review.result.source_record_id }}/review?new=1">重新复核</a>
+      </div>
+      <p class="fine">停止原因：<code>{{ review.result.stop_reason }}</code> · 源记录 {{ review.result.source_record_id }}</p>
+    </article>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

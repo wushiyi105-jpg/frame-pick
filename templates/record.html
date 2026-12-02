@@ -92,7 +92,8 @@
       <details class="source"><summary>查看本次输入与来源（可复核）</summary>{% for k, v in rec.fields.items() %}<label class="kv"><b>{{ k }}</b><span>{{ v }}</span></label>{% endfor %}</details>
     </section>
     <aside class="side actions">
-      <a class="btn" href="/app/records/{{ rec.id }}.csv">导出选片 CSV</a>
+      <a class="btn" href="/app/records/{{ rec.id }}/review">AI 复核</a>
+      <a class="btn ghost" href="/app/records/{{ rec.id }}.csv">导出选片 CSV</a>
       <a class="btn ghost" href="/app/records/{{ rec.id }}.md">导出 Markdown</a>
       <a class="btn ghost" href="/app">再导一组</a>
       <p class="fine">CSV 每行保留组、路径、尺寸、评分、入选和 SHA-256；导出不复制原图。</p>
