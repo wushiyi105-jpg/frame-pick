@@ -1,6 +1,6 @@
 [project]
 name = "frame-pick"
-version = "0.1.6"
+version = "0.1.7"
 description = "照片选片：按连拍组导入本地 JPG/ZIP、生成缩略图、比较评分并导出交付清单。"
 readme = "README.md"
 requires-python = ">=3.10"

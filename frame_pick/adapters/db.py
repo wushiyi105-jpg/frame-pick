@@ -51,6 +51,8 @@ class RevisionConflict(ValueError):
 class SqlStore:
     def save(self, kind: str, status: str, fields: dict[str, Any], result: dict[str, Any], record_id: str) -> str:
         with SessionLocal.begin() as db:
+            if db.get(Record, record_id) is not None:
+                return record_id
             db.add(Record(id=record_id, kind=kind, status=status, fields=fields, result=result))
         return record_id
 

@@ -1,7 +1,23 @@
 from fastapi.testclient import TestClient
 
+from frame_pick.app import review_task
 from frame_pick.iface.config import PRODUCT
 from frame_pick.iface.web import app
+
+
+def test_review_task_page_renders_when_task_pauses():
+    client = TestClient(app)
+    state = review_task.new_task(
+        {"id": "FRAME-TASK-1", "created_at": "2026-12-03T00:00:00+00:00"},
+        {"base_url": "https://example.com/v1", "model": "fake-model", "api_key": "sk-test"},
+        "frame-task-page",
+    )
+    review_task.create_task(state)
+    page = client.get(f"/app/review-tasks/{state['task_id']}")
+    assert page.status_code == 200
+    assert "取帧复核任务" in page.text
+    assert "本次请求目的地" in page.text
+    assert "恢复并继续" in page.text or "继续推进" in page.text
 
 
 def test_landing_and_workbench():

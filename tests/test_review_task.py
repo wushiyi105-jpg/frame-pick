@@ -90,8 +90,7 @@ def test_failure_resumes_without_replaying_finished_tool(monkeypatch):
     assert executed == ["record_context"]
     assert len(state["journal"]) == 1
 
-    state["status"] = "running"
-    state["last_error"] = ""
+    state = review_task.resume_task(state)
     state = _drive(state, rec, model)
     assert state["status"] == "done"
     assert executed.count("record_context") == 1

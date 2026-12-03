@@ -3,11 +3,12 @@
 模型只读应用层整理过的照片清单、组分布、评分选择和指标。组、已选、同名、
 内容重复、未选组由领域层计算；工具不接受任意路径、原图、网络地址或未登记动作。
 """
+
 from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -68,17 +69,19 @@ def _text(value: Any, limit: int = 240) -> str:
 def _photo_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for photo in result.get("photos", []):
-        rows.append({
-            "id": _text(photo.get("id"), 24),
-            "filename": _text(photo.get("filename"), 200),
-            "path": _text(photo.get("path"), 500),
-            "group": _text(photo.get("group"), 80),
-            "rating": int(photo.get("rating", 0) or 0),
-            "selected": bool(photo.get("selected", False)),
-            "same_name": bool(photo.get("same_name", False)),
-            "same_content": bool(photo.get("same_content", False)),
-            "sha256": _text(photo.get("sha256"), 16),
-        })
+        rows.append(
+            {
+                "id": _text(photo.get("id"), 24),
+                "filename": _text(photo.get("filename"), 200),
+                "path": _text(photo.get("path"), 500),
+                "group": _text(photo.get("group"), 80),
+                "rating": int(photo.get("rating", 0) or 0),
+                "selected": bool(photo.get("selected", False)),
+                "same_name": bool(photo.get("same_name", False)),
+                "same_content": bool(photo.get("same_content", False)),
+                "sha256": _text(photo.get("sha256"), 16),
+            }
+        )
     return rows
 
 
@@ -87,12 +90,14 @@ def _group_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
     for group in result.get("groups", []):
         photos = group.get("photos", [])
         selected = [_text(p.get("filename"), 200) for p in photos if p.get("selected")]
-        rows.append({
-            "name": _text(group.get("name"), 80),
-            "count": len(photos),
-            "selected_count": int(group.get("selected_count", len(selected))),
-            "selected_files": selected,
-        })
+        rows.append(
+            {
+                "name": _text(group.get("name"), 80),
+                "count": len(photos),
+                "selected_count": int(group.get("selected_count", len(selected))),
+                "selected_files": selected,
+            }
+        )
     return rows
 
 
@@ -129,11 +134,23 @@ def build_context(record: dict[str, Any], *, include_notes: bool = False) -> dic
         issues.append({"code": "missing_pick", "group": name, "message": "该连拍组尚未选出交付张"})
     for photo in photos:
         if photo["same_name"]:
-            issues.append({"code": "same_name", "photo_id": photo["id"], "group": photo["group"],
-                           "message": "同名文件，按完整路径区分，不合并、不覆盖"})
+            issues.append(
+                {
+                    "code": "same_name",
+                    "photo_id": photo["id"],
+                    "group": photo["group"],
+                    "message": "同名文件，按完整路径区分，不合并、不覆盖",
+                }
+            )
         if photo["same_content"]:
-            issues.append({"code": "same_content", "photo_id": photo["id"], "group": photo["group"],
-                           "message": "内容相同的照片，保留独立记录"})
+            issues.append(
+                {
+                    "code": "same_content",
+                    "photo_id": photo["id"],
+                    "group": photo["group"],
+                    "message": "内容相同的照片，保留独立记录",
+                }
+            )
     return {
         "record_id": _text(record.get("id"), 40),
         "title": _text(result.get("title", "照片选片单"), 160),
@@ -182,7 +199,8 @@ def _tool_pending_groups(context: dict[str, Any]) -> dict[str, Any]:
         "unresolved_count": len(unresolved),
         "summary": (
             f"{len(missing)} 组尚未选出交付张，{len(unresolved)} 张未入选。"
-            if missing or unresolved else "每组都已选出交付张。"
+            if missing or unresolved
+            else "每组都已选出交付张。"
         ),
     }
 
@@ -234,8 +252,8 @@ def _tool_selection_basis(context: dict[str, Any]) -> dict[str, Any]:
         "summary": (
             f"还有 {len(blocking_groups)} 组未选交付张，{counts['duplicate_names']} 张同名、"
             f"{counts['duplicate_content']} 张内容重复；不能直接确认交付。"
-            if counts["problems"] else
-            f"{counts['group_count']} 组均已选出交付张；可进入人工比对后再锁定。"
+            if counts["problems"]
+            else f"{counts['group_count']} 组均已选出交付张；可进入人工比对后再锁定。"
         ),
         "note": "组、已选、同名、内容重复和未选组由领域层按本次清单计算；模型只解释和起草建议。",
     }
@@ -260,7 +278,9 @@ def execute_tool(name: str, args: dict[str, Any], context: dict[str, Any]) -> di
 
 
 def _resolve_source(
-    context: dict[str, Any], history: list[dict[str, Any]], source: str,
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
+    source: str,
 ) -> tuple[str, str] | None:
     source = source.strip()
     if source == "summary":
@@ -299,7 +319,9 @@ def _resolve_source(
 
 
 def _normalize_citations(
-    context: dict[str, Any], history: list[dict[str, Any]], raw: list[Citation],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
+    raw: list[Citation],
 ) -> tuple[list[dict[str, str]], list[str]]:
     citations: list[dict[str, str]] = []
     dropped: list[str] = []
@@ -330,7 +352,9 @@ def _floor_severity(counts: dict[str, Any]) -> str:
 
 
 def _parse_judgment(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         judgment = Judgment.model_validate(payload)
@@ -342,9 +366,7 @@ def _parse_judgment(
     severity: str = judgment.severity
     if counts["problems"] and SEVERITY_RANK[severity] < SEVERITY_RANK[floor]:
         severity = floor
-    uncertainties = [str(item)[:400] for item in judgment.uncertainties] + [
-        f"来源未定位：{item}" for item in dropped
-    ]
+    uncertainties = [str(item)[:400] for item in judgment.uncertainties] + [f"来源未定位：{item}" for item in dropped]
     if counts["problems"]:
         note = (
             f"本次有 {len(counts['missing_groups'])} 组未选交付张、{counts['duplicate_names']} 张同名、"
@@ -364,7 +386,9 @@ def _parse_judgment(
 
 
 def _parse_explanation(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         explanation = Explanation.model_validate(payload)
@@ -392,7 +416,9 @@ def _parse_explanation(
 
 
 def _parse_memo(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         memo = Memo.model_validate(payload)
@@ -410,10 +436,10 @@ def _parse_memo(
             f"{counts['duplicate_content']} 张内容重复；未确认前不要锁定交付名单。"
         )
         if pending_notice not in body:
-            body = (body[:MAX_TEXT - len(pending_notice) - 2].rstrip() + "\n\n" + pending_notice).strip()
+            body = (body[: MAX_TEXT - len(pending_notice) - 2].rstrip() + "\n\n" + pending_notice).strip()
     boundary = f"核验边界：{LIMITS}"
     if boundary not in body:
-        body = (body[:MAX_TEXT - len(boundary) - 2].rstrip() + "\n\n" + boundary).strip()
+        body = (body[: MAX_TEXT - len(boundary) - 2].rstrip() + "\n\n" + boundary).strip()
     return {
         "title": memo.title,
         "body": body,
@@ -426,14 +452,26 @@ def _parse_memo(
 
 
 def run_review(
-    record: dict[str, Any], client: ModelClient, model_label: str = "", *, include_notes: bool = False,
+    record: dict[str, Any],
+    client: ModelClient,
+    model_label: str = "",
+    *,
+    include_notes: bool = False,
+    tool_executor: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
+    tool_call = tool_executor or execute_tool
+
     context = build_context(record, include_notes=include_notes)
-    first = execute_tool("record_context", {}, context)
-    history: list[dict[str, Any]] = [{
-        "step": 1, "tool": "record_context", "args": {},
-        "summary": first["quick_summary"], "result": first,
-    }]
+    first = tool_call("record_context", {}, context)
+    history: list[dict[str, Any]] = [
+        {
+            "step": 1,
+            "tool": "record_context",
+            "args": {},
+            "summary": first["quick_summary"],
+            "result": first,
+        }
+    ]
     stop_reason = "step_limit"
     for step_no in range(2, MAX_STEPS + 1):
         try:
@@ -446,10 +484,15 @@ def run_review(
             break
         if decision.action == "finish":
             stop_reason = "finished"
-            history.append({
-                "step": step_no, "tool": "finish", "args": {},
-                "summary": decision.reason or "模型判断资料已足够，结束规划", "result": {},
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": "finish",
+                    "args": {},
+                    "summary": decision.reason or "模型判断资料已足够，结束规划",
+                    "result": {},
+                }
+            )
             break
         key = (decision.action, json.dumps(decision.args, ensure_ascii=False, sort_keys=True))
         if any(
@@ -458,25 +501,39 @@ def run_review(
             for item in history
         ):
             stop_reason = "duplicate_action"
-            history.append({
-                "step": step_no, "tool": decision.action, "args": decision.args,
-                "error": "重复调用同一工具和参数，已停止", "summary": "重复动作，已停止",
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": decision.action,
+                    "args": decision.args,
+                    "error": "重复调用同一工具和参数，已停止",
+                    "summary": "重复动作，已停止",
+                }
+            )
             break
         try:
-            tool_result = execute_tool(decision.action, decision.args, context)
+            tool_result = tool_call(decision.action, decision.args, context)
         except ReviewError as exc:
             stop_reason = "tool_error"
-            history.append({
-                "step": step_no, "tool": decision.action, "args": decision.args,
-                "error": str(exc), "summary": f"工具失败：{exc}",
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": decision.action,
+                    "args": decision.args,
+                    "error": str(exc),
+                    "summary": f"工具失败：{exc}",
+                }
+            )
             continue
-        history.append({
-            "step": step_no, "tool": decision.action, "args": decision.args,
-            "summary": str(tool_result.get("summary") or "工具返回结果"),
-            "result": tool_result,
-        })
+        history.append(
+            {
+                "step": step_no,
+                "tool": decision.action,
+                "args": decision.args,
+                "summary": str(tool_result.get("summary") or "工具返回结果"),
+                "result": tool_result,
+            }
+        )
         stop_reason = "max_steps"
     if stop_reason == "step_limit":
         stop_reason = "max_steps"
@@ -485,7 +542,10 @@ def run_review(
     explanation = _parse_explanation(client.explain_trace(context, history, judgment), context, history)
     memo = _parse_memo(client.generate_memo(context, history, judgment, explanation), context, history)
     severity_label = {
-        "none": "无风险", "low": "低风险", "medium": "中风险", "high": "高风险",
+        "none": "无风险",
+        "low": "低风险",
+        "medium": "中风险",
+        "high": "高风险",
     }.get(judgment["severity"], judgment["severity"])
     counts = context["counts"]
     return {
@@ -555,6 +615,15 @@ def review_markdown(review: dict[str, Any]) -> str:
 
 
 __all__ = [
-    "ALLOWED_TOOLS", "Citation", "Explanation", "Judgment", "Memo", "PlanDecision",
-    "ReviewError", "build_context", "execute_tool", "review_markdown", "run_review",
+    "ALLOWED_TOOLS",
+    "Citation",
+    "Explanation",
+    "Judgment",
+    "Memo",
+    "PlanDecision",
+    "ReviewError",
+    "build_context",
+    "execute_tool",
+    "review_markdown",
+    "run_review",
 ]
