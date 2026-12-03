@@ -146,5 +146,3 @@ def test_budget_stops_before_model_call():
     assert state["status"] == "paused"
     assert "上限" in state["last_error"]
     assert model.calls == 0
-
-
