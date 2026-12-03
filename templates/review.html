@@ -31,6 +31,7 @@
     <article class="card">
       <div class="cardhead"><h2>复核前确认</h2><span class="pill {{ 'ok' if ai.configured else 'warn' }}">{{ '模型已配置' if ai.configured else '模型未配置' }}</span></div>
       <p>本次会发送：记录 ID、压缩包名、选片摘要、指标、照片组/文件/路径/评分/入选/同名重复标记和工具返回。</p>
+<p class="fine">本次请求目的地：<code>{{ ai.base_url or '未配置' }}</code> · 模型：<code>{{ ai.model or '未配置' }}</code>。只有勾选并提交后才会发出请求。</p>
       <p class="muted">不发送原图绝对路径、上传原文件、照片内容、模型 Key、设置和原始表单。模型供应商由你在模型设置里填写。</p>
       <form method="post" action="/app/records/{{ rec.id }}/review">
         <label class="checkline"><input type="checkbox" name="confirm_send" value="1" required> 我已核对发送范围，同意让模型读取这些业务字段</label>
@@ -122,3 +123,4 @@
   {% endif %}
 </main>
 {% endblock %}
+
