@@ -15,8 +15,9 @@ from frame_pick.iface.settings_store import SettingsStore
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _photo(photo_id: str, filename: str, group: str, rating: int, selected: bool,
-           sha: str, path: str | None = None) -> dict:
+def _photo(
+    photo_id: str, filename: str, group: str, rating: int, selected: bool, sha: str, path: str | None = None
+) -> dict:
     return {
         "id": photo_id,
         "path": path or f"{group}/{filename}",
@@ -39,8 +40,7 @@ def _problem_record() -> dict:
         _photo("p004", "d.jpg", "S2", 1, False, "d" * 64),
     ]
     result = build_result(photos, source="测试", archive_name="problem.zip")
-    return {"id": "rec-ai-test", "kind": "frame-pick", "fields": {"archive_name": "problem.zip"},
-            "result": result}
+    return {"id": "rec-ai-test", "kind": "frame-pick", "fields": {"archive_name": "problem.zip"}, "result": result}
 
 
 def _clean_record() -> dict:
@@ -49,8 +49,7 @@ def _clean_record() -> dict:
         _photo("p002", "b.jpg", "S2", 5, True, "b" * 64),
     ]
     result = build_result(photos, source="测试", archive_name="clean.zip")
-    return {"id": "rec-clean", "kind": "frame-pick", "fields": {"archive_name": "clean.zip"},
-            "result": result}
+    return {"id": "rec-clean", "kind": "frame-pick", "fields": {"archive_name": "clean.zip"}, "result": result}
 
 
 class MemoryStore:
@@ -59,8 +58,11 @@ class MemoryStore:
 
     def save(self, kind, status, fields, result, record_id):
         self.rows[record_id] = {
-            "id": record_id, "kind": kind, "status": status,
-            "fields": copy.deepcopy(fields), "result": copy.deepcopy(result),
+            "id": record_id,
+            "kind": kind,
+            "status": status,
+            "fields": copy.deepcopy(fields),
+            "result": copy.deepcopy(result),
             "created_at": "2026-12-02T00:00:00+00:00",
         }
         return record_id
@@ -70,14 +72,23 @@ class MemoryStore:
         return copy.deepcopy(row) if row else None
 
     def list(self, kind, limit=20):
-        return [{"id": row["id"], "status": row["status"], "summary": row["result"].get("summary", ""),
-                 "created_at": row["created_at"]}
-                for row in self.rows.values() if row["kind"] == kind][:limit]
+        return [
+            {
+                "id": row["id"],
+                "status": row["status"],
+                "summary": row["result"].get("summary", ""),
+                "created_at": row["created_at"],
+            }
+            for row in self.rows.values()
+            if row["kind"] == kind
+        ][:limit]
 
     def save_review(self, source_record_id, result):
         review_id = "rev-" + uuid4_hex()
         self.rows[review_id] = {
-            "id": review_id, "kind": "frame-review", "status": "draft",
+            "id": review_id,
+            "kind": "frame-review",
+            "status": "draft",
             "fields": {"source_record_id": source_record_id, "revision": 1},
             "result": copy.deepcopy(result),
             "created_at": "2026-12-02T00:00:00+00:00",
@@ -106,6 +117,7 @@ class MemoryStore:
 
 def uuid4_hex() -> str:
     import uuid
+
     return uuid.uuid4().hex[:12]
 
 
@@ -119,8 +131,11 @@ class FakeReviewModel:
         if last["tool"] == "pending_groups":
             unresolved = [p for p in context["photos"] if not p["selected"]]
             if unresolved:
-                return {"action": "photo_context", "args": {"photo_id": unresolved[0]["id"]},
-                        "reason": "读取第一条未入选照片"}
+                return {
+                    "action": "photo_context",
+                    "args": {"photo_id": unresolved[0]["id"]},
+                    "reason": "读取第一条未入选照片",
+                }
             return {"action": "selection_basis", "args": {}, "reason": "读取交付依据"}
         if last["tool"] == "photo_context":
             return {"action": "selection_basis", "args": {}, "reason": "读取交付依据"}
@@ -191,7 +206,11 @@ def test_run_review_uses_tool_results_and_injects_pending_notice():
     review = run_review(_problem_record(), FakeReviewModel(), model_label="fake")
     assert review["counts"]["problems"] >= 1
     assert [step["tool"] for step in review["tool_trace"]] == [
-        "record_context", "pending_groups", "photo_context", "selection_basis", "finish",
+        "record_context",
+        "pending_groups",
+        "photo_context",
+        "selection_basis",
+        "finish",
     ]
     assert review["judgment"]["severity"] == "high"
     assert any(item["source"] == "photo:p003.filename" for item in review["judgment"]["citations"])
@@ -235,25 +254,40 @@ def test_review_page_save_conflict_and_markdown(tmp_path, monkeypatch):
     assert page.text.count('class="review-table trace"') == 1
 
     body = "人工复核：先在 S2 组定片，再锁定名单。"
-    saved = client.post(f"/app/reviews/{review_id}/memo", data={
-        "memo_body": body, "expected_revision": "1",
-    }, follow_redirects=False)
+    saved = client.post(
+        f"/app/reviews/{review_id}/memo",
+        data={
+            "memo_body": body,
+            "expected_revision": "1",
+        },
+        follow_redirects=False,
+    )
     assert saved.status_code == 303
     page = client.get(f"/app/reviews/{review_id}?saved=1")
     assert "选片备忘录已保存" in page.text
     assert body in page.text
 
-    stale = client.post(f"/app/reviews/{review_id}/memo", data={
-        "memo_body": "旧页面这次编辑不能丢。", "expected_revision": "1",
-    }, follow_redirects=False)
+    stale = client.post(
+        f"/app/reviews/{review_id}/memo",
+        data={
+            "memo_body": "旧页面这次编辑不能丢。",
+            "expected_revision": "1",
+        },
+        follow_redirects=False,
+    )
     assert stale.status_code == 409
     assert "旧页面这次编辑不能丢" in stale.text
     assert "可直接再次保存" in stale.text
     assert 'name="expected_revision" value="2"' in stale.text
 
-    recovered = client.post(f"/app/reviews/{review_id}/memo", data={
-        "memo_body": "旧页面这次编辑不能丢。", "expected_revision": "2",
-    }, follow_redirects=False)
+    recovered = client.post(
+        f"/app/reviews/{review_id}/memo",
+        data={
+            "memo_body": "旧页面这次编辑不能丢。",
+            "expected_revision": "2",
+        },
+        follow_redirects=False,
+    )
     assert recovered.status_code == 303
 
     exported = client.get(f"/app/reviews/{review_id}.md")
@@ -261,7 +295,64 @@ def test_review_page_save_conflict_and_markdown(tmp_path, monkeypatch):
     assert "旧页面这次编辑不能丢" in exported.text
     assert "photo:p003.filename" in exported.text
 
-def test_same_planner_branches_on_real_tool_result():
-    bad = run_review(_problem_record(), FakeReviewModel(), model_label="fake-model")
-    clean = run_review(_clean_record(), FakeReviewModel(), model_label="fake-model")
-    assert bad["tool_trace"][1]["tool"] != clean["tool_trace"][1]["tool"]
+
+class FeedbackModel(FakeReviewModel):
+    """同一条选片单里按上一步工具的真实返回值改选动作。"""
+
+    def plan_trace(self, context, history):
+        last = history[-1]
+        if last["tool"] == "record_context":
+            return {"action": "pending_groups", "args": {}, "reason": "先读待处理组"}
+        if last["tool"] == "pending_groups":
+            if last.get("error"):
+                return {"action": "finish", "args": {}, "reason": "待处理组读取失败，停止并请人工确认"}
+            unresolved = last.get("result", {}).get("unresolved_photos") or []
+            if unresolved:
+                return {
+                    "action": "photo_context",
+                    "args": {"photo_id": unresolved[0]["id"]},
+                    "reason": "读到未入选照片，核对第一张",
+                }
+            return {"action": "selection_basis", "args": {}, "reason": "工具返回无待处理，改看交付依据"}
+        return {"action": "finish", "args": {}, "reason": "资料足够"}
+
+
+def test_same_planner_branches_on_controlled_tool_result(monkeypatch):
+    import frame_pick.app.review as review_mod
+
+    record = _problem_record()
+    real = review_mod.execute_tool
+    mode = {"value": "dirty"}
+
+    def controlled(name, args, context):
+        if name == "pending_groups":
+            if mode["value"] == "error":
+                raise review_mod.ReviewError("待处理组暂时不可读")
+            if mode["value"] == "clean":
+                return {
+                    "missing_groups": [],
+                    "unresolved_photos": [],
+                    "missing_count": 0,
+                    "unresolved_count": 0,
+                    "summary": "每组都已选出交付张。",
+                }
+        return real(name, args, context)
+
+    monkeypatch.setattr(review_mod, "execute_tool", controlled)
+    model = FeedbackModel()
+
+    dirty = run_review(record, model, model_label="fake-model")
+    assert dirty["tool_trace"][1]["tool"] == "pending_groups"
+    assert dirty["tool_trace"][2]["tool"] == "photo_context"
+    assert dirty["tool_trace"][2]["args"]["photo_id"] == dirty["tool_trace"][1]["result"]["unresolved_photos"][0]["id"]
+
+    mode["value"] = "clean"
+    clean = run_review(record, model, model_label="fake-model")
+    assert clean["tool_trace"][1]["result"]["unresolved_photos"] == []
+    assert clean["tool_trace"][2]["tool"] == "selection_basis"
+
+    mode["value"] = "error"
+    failed = run_review(record, model, model_label="fake-model")
+    assert "不可读" in failed["tool_trace"][1]["error"]
+    assert failed["tool_trace"][2]["tool"] == "finish"
+    assert "读取失败" in failed["tool_trace"][2]["summary"]
