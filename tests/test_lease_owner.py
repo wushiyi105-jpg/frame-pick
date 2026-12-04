@@ -6,10 +6,12 @@ import threading
 
 import pytest
 
-from frame_pick.adapters.db import Record, SessionLocal
+from frame_pick.adapters.db import Base, Record, SessionLocal, engine
 from frame_pick.app import review_task
 
 CONFIG = {"base_url": "https://api.example.com/v1", "model": "fake-model", "api_key": "sk-test"}
+
+Base.metadata.create_all(engine)
 
 
 def _checkpoint(_state, _version):
